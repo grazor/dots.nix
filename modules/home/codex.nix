@@ -9,6 +9,10 @@
       url = "github:anthropics/skills";
       flake = false;
     };
+    material-expressive-skill = {
+      url = "github:asimawdah/material-expressive-skill";
+      flake = false;
+    };
     hallmark = {
       url = "github:nutlope/hallmark";
       flake = false;
@@ -172,6 +176,10 @@
           subdir = "skills";
           idPrefix = "zero-slop";
         };
+        material-expressive-skill = {
+          path = inputs.material-expressive-skill;
+          filter.maxDepth = 0;
+        };
         bro = {
           path = inputs.bro-skill;
           filter.maxDepth = 0;
@@ -250,6 +258,10 @@
                 ["left open to Claude" "python3 scripts/"]
                 ["left open to the agent" "${antialgorithmPython}/bin/python3 ${inputs.antialgorithm}/scripts/"]
                 original;
+            };
+            material-expressive-skill = {
+              from = "material-expressive-skill";
+              path = ".";
             };
             bro = {
               from = "bro";

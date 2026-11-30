@@ -380,6 +380,22 @@
         "type": "github"
       }
     },
+    "material-expressive-skill": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794807561,
+        "narHash": "sha256-A5c5U757hA/Zde+ThHD4EaJ9DrcOh24Wxsyf9UFaJT0=",
+        "owner": "asimawdah",
+        "repo": "material-expressive-skill",
+        "rev": "ed134a1966351de013b2652353bbbb20d9d3962a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "asimawdah",
+        "repo": "material-expressive-skill",
+        "type": "github"
+      }
+    },
     "mcp-servers-nix": {
       "inputs": {
         "nixpkgs": [
@@ -564,6 +580,7 @@
         "hallmark": "hallmark",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
+        "material-expressive-skill": "material-expressive-skill",
         "mcp-servers-nix": "mcp-servers-nix",
         "nix-darwin": "nix-darwin",
         "nix-index-database": "nix-index-database",
