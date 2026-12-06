@@ -57,7 +57,6 @@
       systemd.services.surfr-candles = {
         description = "Surfr candle dataset service (hourly MOEX ingest)";
         restartTriggers = [candlesConfig];
-        wantedBy = ["multi-user.target"];
         wants = ["network-online.target"];
         after = ["network-online.target"];
         unitConfig = {
@@ -88,11 +87,21 @@
         };
       };
 
+      # Starting multi-user.target again during a switch must not pull the
+      # daemon or backfill back up while the offline scan owns the store.
+      systemd.timers.surfr-candles-backfill = {
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnBootSec = "1s";
+          AccuracySec = "1s";
+          RemainAfterElapse = true;
+        };
+      };
+
       # A resumable backfill uses the daemon's RPC API, so stored
       # coverage stays available during long, provider-paced downloads.
       systemd.services.surfr-candles-backfill = {
         description = "Backfill committed Surfr research universes";
-        wantedBy = ["multi-user.target"];
         wants = ["surfr-candles.service"];
         after = ["surfr-candles.service"];
         path = [pkgs.grpcurl];

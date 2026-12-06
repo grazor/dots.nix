@@ -54,6 +54,10 @@ sudo nixos-rebuild switch --flake ~/src/configs/dots.nix#dev
 sudo systemctl start surfr-candles.service
 ```
 
+A one-shot boot timer starts `surfr-candles-backfill.service`, which also starts
+the daemon. Subsequent NixOS switches leave the completed backfill idle and
+allow an in-progress scan to finish before the daemon resumes.
+
 `surfr-candles-backfill.service` downloads full committed research windows
 through the daemon's RPC API while it continues serving. The reproducible plan
 and runner come from Surfr's `config/candles-backfill.json` and
