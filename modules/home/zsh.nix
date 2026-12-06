@@ -54,7 +54,10 @@
           expireDuplicatesFirst = true;
         };
 
-        shellAliases.cat = "bat";
+        shellAliases = {
+          cat = "bat";
+          gcomp = "gcom && git pull";
+        };
 
         # Expand fish-style shortcuts into editable command text on Space/Enter.
         zsh-abbr = {
@@ -144,6 +147,22 @@
             fi
           '')
           (lib.mkOrder 950 ''
+            # Add the current branch's ticket at gcm's expansion cursor.
+            if (( ! $+functions[_dots_abbr_expand_line] )); then
+              functions -c abbr-expand-line _dots_abbr_expand_line
+            fi
+            function abbr-expand-line() {
+              _dots_abbr_expand_line "$@" || return $?
+              if [[ $reply[abbreviation] == gcm ]] && (( reply[expansion_cursor_set] )); then
+                emulate -L zsh
+                local LC_ALL=C ref ticket_pattern='^refs/heads/([A-Z]{2,6}-[0-9]{1,10})(-.*)?$'
+                local -a match
+                if ref=$(command git symbolic-ref --quiet HEAD 2>/dev/null) && [[ $ref =~ $ticket_pattern ]]; then
+                  reply[loutput]+="[$match[1]] "
+                fi
+              fi
+            }
+
             # Preserve zsh-abbr's Space binding; pair only quotes and brackets.
             AUTOPAIR_INHIBIT_INIT=1
             source ${pkgs.zsh-autopair}/share/zsh/zsh-autopair/autopair.zsh

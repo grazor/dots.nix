@@ -341,8 +341,10 @@ project naming still applies when an environment loads.
 
 The old fish abbreviations (`gst`, `gaa`, `gcm`, `gco`, `gpu`, `grm`, `gpf`,
 `gmt`, `t`, `k`) expand through `zsh-abbr`. For example, type `gcm` then Space
-to insert `git commit -m ''` with the cursor between the quotes, ready for the
-message. Its configured `%` placeholder sets the cursor and is removed.
+on branch `PROJ-1111` or `PROJ-1111-some-branch` to insert
+`git commit -m '[PROJ-1111] '` with the cursor just before the closing quote.
+The ticket must have 2–6 uppercase letters and 1–10 digits. On other branches
+or with a detached HEAD, the cursor starts between empty quotes.
 Ctrl-Space inserts a space without expanding. Add abbreviations declaratively
 in `programs.zsh.zsh-abbr.abbreviations` in `modules/home/zsh.nix`.
 Complete abbreviation names are highlighted green before expansion; incomplete
