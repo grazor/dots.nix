@@ -35,6 +35,7 @@ in {
     # Set on the unit, not through nix.envVars: nixpkgs also exports those as
     # session variables, which put every login shell and browser on the proxy.
     systemd.services.nix-daemon.environment = proxyEnvironment;
+    home-manager.extraSpecialArgs.xrayProxyEnvironment = proxyEnvironment;
   };
 
   flake.modules.darwin.xray = {
@@ -44,6 +45,8 @@ in {
   }: let
     user = config.system.primaryUser;
   in {
+    home-manager.extraSpecialArgs.xrayProxyEnvironment = proxyEnvironment;
+
     # No host SSH key to derive from: the mac decrypts with the admin key.
     sops.age.keyFile = "/Users/${user}/.config/sops/age/keys.txt";
     sops.secrets.xray = {

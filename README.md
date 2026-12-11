@@ -206,6 +206,19 @@ install Codex through Nix.
 Start a new session after rebuilding to pick up the defaults; an explicit CLI
 flag or session permission selection can override them.
 
+The same profiles install Antigravity CLI. After switching the host, run
+`agy` in Zsh and sign in with Google. On hosts with Xray, the `agy` shell
+alias starts a loopback proxy on a temporary port for the CLI and its
+children. It forwards each connection unchanged to local Xray on port 9998
+and exits with the CLI. Loopback and home LAN destinations bypass it. Scripts
+that launch the binary directly need to supply their own proxy environment. The dev
+container uses its existing network configuration.
+
+Antigravity discovers the shared skills through a manifest (`/skills`) and
+loads the global Codex instructions. On dev it also uses the configured
+Playwright MCP server. The restored settings auto-accept edits and tool calls
+and run terminal commands without sandboxing.
+
 Skills are installed into `~/.agents/skills/dots` as **copies**, using
 `programs.agent-skills.targets.agents.structure = "copy-tree"`. Keep this on
 every platform: symlinked `SKILL.md` files caused discovery failures on dev.
