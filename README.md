@@ -313,6 +313,14 @@ the repo before rebuilding:
 cp ~/.config/karabiner/karabiner.json modules/darwin/data/karabiner.json
 ```
 
+In the `Working` profile, `Cmd+Ctrl+V` turns a copied
+HTTP(S) URL with a path ending in `/browse/PROJ-123` into a Markdown link
+labeled `PROJ-123`, then pastes it. The helper leaves
+the Markdown link on the clipboard. Other clipboard contents paste normally,
+including images and formatted text. Allow Accessibility access for the
+Karabiner shortcut if macOS asks. Running `pbtask` on its own only formats
+the clipboard.
+
 ## Shell
 
 Zsh is the login shell on every host. Home Manager configures it directly,

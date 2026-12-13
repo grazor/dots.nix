@@ -47,20 +47,14 @@
                         ]
                     },
                     {
-                        "description": "Insert jira url",
+                        "description": "Cmd+Ctrl+V pastes Jira issue URLs as Markdown links",
                         "manipulators": [
                             {
                                 "from": {
                                     "key_code": "v",
                                     "modifiers": { "mandatory": ["control", "command"] }
                                 },
-                                "to": [{ "shell_command": "~/.bin/atask" }],
-                                "to_after_key_up": [
-                                    {
-                                        "key_code": "v",
-                                        "modifiers": "command"
-                                    }
-                                ],
+                                "to_after_key_up": [{ "shell_command": "\"$HOME/.bin/pbtask\" --paste" }],
                                 "type": "basic"
                             }
                         ]
