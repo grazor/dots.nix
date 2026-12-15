@@ -13,6 +13,10 @@
       url = "github:asimawdah/material-expressive-skill";
       flake = false;
     };
+    hyperresearch = {
+      url = "github:jordan-gibbs/hyperresearch";
+      flake = false;
+    };
     hallmark = {
       url = "github:nutlope/hallmark";
       flake = false;
@@ -45,6 +49,10 @@
       url = "github:nextlevelbuilder/ui-ux-pro-max-skill";
       flake = false;
     };
+    unparalleled = {
+      url = "github:Phantom-Con-Artist/unparalleled-skillset";
+      flake = false;
+    };
     taste-skill = {
       url = "github:Leonxlnx/taste-skill";
       flake = false;
@@ -65,6 +73,9 @@
     ...
   }: let
     antialgorithmPython = pkgs.python3.withPackages (ps: [ps.numpy ps.pillow ps.cairosvg]);
+    hyperresearch = pkgs.writeShellScriptBin "hyperresearch" ''
+      exec ${pkgs.uv}/bin/uvx --python ${pkgs.python312}/bin/python3 --from ${inputs.hyperresearch} hyperresearch "$@"
+    '';
     reaVersion = "6.10.1";
     reaRelease = pkgs.fetchurl {
       url = "https://registry.npmjs.org/rea-agents/-/rea-agents-${reaVersion}.tgz";
@@ -163,6 +174,10 @@
           subdir = "skills";
           idPrefix = "anthropic";
         };
+        hyperresearch = {
+          path = inputs.hyperresearch;
+          subdir = "skills";
+        };
         hallmark = {
           path = inputs.hallmark;
           subdir = "skills";
@@ -203,6 +218,11 @@
           subdir = ".claude/skills";
           idPrefix = "uiux";
         };
+        unparalleled = {
+          path = inputs.unparalleled;
+          subdir = ".agents/skills";
+          idPrefix = "unparalleled";
+        };
         taste = {
           path = inputs.taste-skill;
           subdir = "skills";
@@ -223,12 +243,14 @@
         enableAll = [
           "zero-slop"
           "thinking"
+          "unparalleled"
           "taste"
           "orchestra"
           "ru-text"
         ];
         enable = [
           "rea-static-inspection"
+          "deep-research"
           "hallmark"
           "agent-browser"
           "anthropic/skill-creator"
@@ -291,7 +313,7 @@
     };
 
     home = {
-      packages = [pkgs.agent-browser pkgs.nodejs reaInspect];
+      packages = [pkgs.agent-browser pkgs.nodejs hyperresearch reaInspect];
       sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (let
         chromium = lib.getExe pkgs.chromium;
       in {

@@ -45,6 +45,10 @@
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    hyperresearch = {
+      url = "github:jordan-gibbs/hyperresearch";
+      flake = false;
+    };
     import-tree.url = "github:denful/import-tree";
     material-expressive-skill = {
       url = "github:asimawdah/material-expressive-skill";
@@ -102,6 +106,10 @@
     };
     ui-ux-pro-max = {
       url = "github:nextlevelbuilder/ui-ux-pro-max-skill";
+      flake = false;
+    };
+    unparalleled = {
+      url = "github:Phantom-Con-Artist/unparalleled-skillset";
       flake = false;
     };
     zen-browser = {

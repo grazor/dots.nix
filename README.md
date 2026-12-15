@@ -235,6 +235,14 @@ managed bundle into `dots`, moving only entries listed in that bundle. The
 `codex-dev` aspect supplies the container's context, Playwright MCP, and Chromium
 wrapper with its inner sandbox disabled.
 
+Run `$deep-research <question>` in a project to start
+[HyperResearch](https://github.com/jordan-gibbs/hyperresearch). The CLI uses
+`uvx` to install Python dependencies on first use and needs network access.
+The first run sets up a local research vault, adds instructions to `AGENTS.md`,
+and installs a project skill, custom agents, and a Codex Stop hook. Use a
+dedicated research directory to keep those files separate from a codebase.
+Later sessions in that directory can use `$hyperresearch <question>` directly.
+
 Codex includes the `rea-static-inspection` skill and `rea-inspect`
 command for local iOS IPA, JavaScript, Electron, and .NET artifacts.
 Run `rea-inspect ipa /absolute/path/to/App.ipa` to inventory an iOS package.
@@ -250,6 +258,12 @@ The selected [Anthropic skills](https://github.com/anthropics/skills) are
 [Material 3 Expressive](https://github.com/asimawdah/material-expressive-skill)
 is available as `$material-expressive-skill` for designing and reviewing
 Material 3 interfaces.
+
+[Unparalleled](https://github.com/Phantom-Con-Artist/unparalleled-skillset)
+provides `$unparalleled` for design reviews and creative direction,
+`$unparalleled-website` for public sites, and `$unparalleled-ui` for application
+interfaces. The three skills share scripts and references under
+`dots/unparalleled`.
 
 [Antialgorithm](https://github.com/mankidev/antialgorithm) is installed under
 `dots/antialgorithm` for creative choices in writing, naming and visual design.

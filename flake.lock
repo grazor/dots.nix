@@ -365,6 +365,22 @@
         "type": "github"
       }
     },
+    "hyperresearch": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796756709,
+        "narHash": "sha256-ez649KccA+6raE7mvS3qrEPAt04Ydq9DQIl/W3Nuc3U=",
+        "owner": "jordan-gibbs",
+        "repo": "hyperresearch",
+        "rev": "ea74a73af425b7ab855864be9fdb6355de90d2bd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jordan-gibbs",
+        "repo": "hyperresearch",
+        "type": "github"
+      }
+    },
     "import-tree": {
       "locked": {
         "lastModified": 1788467110,
@@ -579,6 +595,7 @@
         "git-hooks": "git-hooks",
         "hallmark": "hallmark",
         "home-manager": "home-manager",
+        "hyperresearch": "hyperresearch",
         "import-tree": "import-tree",
         "material-expressive-skill": "material-expressive-skill",
         "mcp-servers-nix": "mcp-servers-nix",
@@ -596,6 +613,7 @@
         "thinking-skills": "thinking-skills",
         "treefmt-nix": "treefmt-nix",
         "ui-ux-pro-max": "ui-ux-pro-max",
+        "unparalleled": "unparalleled",
         "zen-browser": "zen-browser",
         "zero-slop": "zero-slop"
       }
@@ -830,6 +848,22 @@
       "original": {
         "owner": "nextlevelbuilder",
         "repo": "ui-ux-pro-max-skill",
+        "type": "github"
+      }
+    },
+    "unparalleled": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796918893,
+        "narHash": "sha256-isp6WI1tDzpij1z0/xqqv96s77yxIg2H1XlAxiss1Gk=",
+        "owner": "Phantom-Con-Artist",
+        "repo": "unparalleled-skillset",
+        "rev": "48caf5d8e6766fb1799e4c2dca9cd0c50a671840",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Phantom-Con-Artist",
+        "repo": "unparalleled-skillset",
         "type": "github"
       }
     },
