@@ -18,10 +18,10 @@
 
     package = pkgs.stdenv.mkDerivation rec {
       pname = "labelr";
-      version = "0.4.0";
+      version = "0.5.0";
       src = pkgs.fetchurl {
         url = "https://git.porivaev.ru/api/packages/porivaev/generic/labelr/${version}/labelr-aarch64-linux";
-        hash = "sha256-3dIjfAdkfbNfpxmVkNuMljrKyPVepWnHaHP0XK9nEmo=";
+        hash = "sha256-YbUfTY2xVHV2HRFFKfWwJvl6+RFegPDqYuNAgwoFOfU=";
       };
       dontUnpack = true;
       # Built on Debian bookworm (glibc 2.36): relink against this system's
