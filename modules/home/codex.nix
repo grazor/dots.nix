@@ -312,6 +312,16 @@
         sandbox_mode = "danger-full-access";
         approval_policy = "never";
         features.code_mode = true;
+        # The pinned NixOS CLI lacks tui.status_line_provider.
+        features.tui_extensions_statusline = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin true;
+        mcp_servers.dots-footer = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+          command = "${pkgs.python3}/bin/python3";
+          args = ["${./data/codex-footer.py}"];
+        };
+        tui.status_line_provider = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+          server = "dots-footer";
+          tool = "statusline";
+        };
         tui.status_line = [
           "context-remaining"
           "used-tokens"

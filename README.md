@@ -202,7 +202,13 @@ the shared `codex` aspect in `modules/home/codex.nix`. It installs the selected,
 flake-pinned skills and sets full-access defaults (`danger-full-access`,
 `approval_policy = "never"`), enables `code_mode`, and configures the TUI usage
 indicators. The Mac keeps its separately installed Codex binary; NixOS profiles
-install Codex through Nix.
+install Codex through Nix. On the Mac, a local Python provider uses the
+experimental custom status line to append [resets](https://codexresettracker.com/)
+to the counters. Cmd-click it in Ghostty to check global reset announcements.
+The weekly countdown uses the reset time reported by Codex. The number beside
+the link shows banked resets available to your account. The provider checks
+this through the Homebrew Codex CLI every five minutes while limits are shown
+and omits the count when unavailable.
 Start a new session after rebuilding to pick up the defaults; an explicit CLI
 flag or session permission selection can override them.
 
