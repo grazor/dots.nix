@@ -313,7 +313,7 @@
     };
 
     home = {
-      packages = [pkgs.agent-browser pkgs.nodejs hyperresearch reaInspect];
+      packages = [pkgs.agent-browser pkgs.codex-acp pkgs.nodejs hyperresearch reaInspect];
       sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (let
         chromium = lib.getExe pkgs.chromium;
       in {

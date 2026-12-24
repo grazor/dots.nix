@@ -202,7 +202,11 @@ the shared `codex` aspect in `modules/home/codex.nix`. It installs the selected,
 flake-pinned skills and sets full-access defaults (`danger-full-access`,
 `approval_policy = "never"`), enables `code_mode`, and configures the TUI usage
 indicators. The Mac keeps its separately installed Codex binary; NixOS profiles
-install Codex through Nix. On the Mac, a local Python provider uses the
+install Codex through Nix. All profiles provide `codex-acp` on PATH for Agent
+Client Protocol clients. The adapter defaults to the Nixpkgs Codex binary,
+including on the Mac. Set `CODEX_PATH` to use a different binary.
+
+On the Mac, a local Python provider uses the
 experimental custom status line to append [resets](https://codexresettracker.com/)
 to the counters. Cmd-click it in Ghostty to check global reset announcements.
 The weekly countdown uses the reset time reported by Codex. The number beside
