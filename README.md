@@ -206,13 +206,19 @@ install Codex through Nix. All profiles provide `codex-acp` on PATH for Agent
 Client Protocol clients. The adapter defaults to the Nixpkgs Codex binary,
 including on the Mac. Set `CODEX_PATH` to use a different binary.
 
-On the Mac, a local Python provider uses the
-experimental custom status line to append [resets](https://codexresettracker.com/)
-to the counters. Cmd-click it in Ghostty to check global reset announcements.
-The weekly countdown uses the reset time reported by Codex. The number beside
-the link shows banked resets available to your account. The provider checks
-this through the Homebrew Codex CLI every five minutes while limits are shown
-and omits the count when unavailable.
+Codex shows context remaining, tokens used and weekly allowance remaining.
+The configuration hides the low-quota model switch prompt. Codex CLI 0.180.0
+still prints percentage warnings.
+
+On the Mac, the experimental Python status line estimates elapsed time in
+the weekly window from its scheduled end. It shows the banked reset count
+and the earliest expiry reported by the Homebrew Codex CLI. The provider
+also fetches the public [reset tracker](https://codexresettracker.com/)
+to show the age of the latest confirmed global reset, excluding banked grants.
+Cmd-click that label in Ghostty to open the tracker. Both sources refresh
+every five minutes while limits are shown. Missing data leaves a dash for
+an unknown count or omits the corresponding time.
+
 Start a new session after rebuilding to pick up the defaults; an explicit CLI
 flag or session permission selection can override them.
 

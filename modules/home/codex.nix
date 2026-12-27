@@ -333,6 +333,7 @@
       settings = {
         sandbox_mode = "danger-full-access";
         approval_policy = "never";
+        notice.hide_rate_limit_model_nudge = true;
         features.code_mode = true;
         # The pinned NixOS CLI lacks tui.status_line_provider.
         features.tui_extensions_statusline = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin true;
@@ -347,7 +348,6 @@
         tui.status_line = [
           "context-remaining"
           "used-tokens"
-          "five-hour-limit"
           "weekly-limit"
         ];
       };
