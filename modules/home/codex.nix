@@ -69,9 +69,11 @@
 
   flake.modules.homeManager.codex = {
     lib,
+    osConfig,
     pkgs,
     ...
   }: let
+    trackerProxy = osConfig.home-manager.extraSpecialArgs.xrayProxyEnvironment.https_proxy or null;
     antialgorithmPython = pkgs.python3.withPackages (ps: [ps.numpy ps.pillow ps.cairosvg]);
     hyperresearch = pkgs.writeShellScriptBin "hyperresearch" ''
       exec ${pkgs.uv}/bin/uvx --python ${pkgs.python312}/bin/python3 --from ${inputs.hyperresearch} hyperresearch "$@"
@@ -340,6 +342,7 @@
         mcp_servers.dots-footer = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
           command = "${pkgs.python3}/bin/python3";
           args = ["${./data/codex-footer.py}"];
+          env.DOTS_TRACKER_PROXY = lib.mkIf (trackerProxy != null) trackerProxy;
         };
         tui.status_line_provider = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
           server = "dots-footer";

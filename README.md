@@ -215,9 +215,10 @@ the weekly window from its scheduled end. It shows the banked reset count
 and the earliest expiry reported by the Homebrew Codex CLI. The provider
 also fetches the public [reset tracker](https://codexresettracker.com/)
 to show the age of the latest confirmed global reset, excluding banked grants.
-Cmd-click that label in Ghostty to open the tracker. Both sources refresh
-every five minutes while limits are shown. Missing data leaves a dash for
-an unknown count or omits the corresponding time.
+Cmd-click that label in Ghostty to open the tracker. The tracker request uses
+the local Xray proxy when configured. Both sources refresh every five minutes
+while limits are shown. The footer keeps the last confirmed timestamp in
+`~/.cache/dots-footer/last-reset` across sessions and failed requests.
 
 Start a new session after rebuilding to pick up the defaults; an explicit CLI
 flag or session permission selection can override them.

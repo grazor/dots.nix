@@ -2,6 +2,8 @@
 
 from datetime import datetime
 import json
+import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -10,6 +12,7 @@ import time
 
 
 TRACKER = "https://codexresettracker.com/"
+RESET_CACHE = Path.home() / ".cache" / "dots-footer" / "last-reset"
 URI = "ui://dots-footer/footer"
 TOOL = {
     "name": "statusline",
@@ -64,9 +67,12 @@ def read_credits():
 
 
 def read_global_reset():
+    # MCP does not inherit the shell proxy. Scope it to the public tracker.
+    proxy = os.environ.get("DOTS_TRACKER_PROXY")
+    options = ["--proxy", proxy] if proxy else []
     # The tracker embeds its event history in escaped JSON alongside the HTML.
     page = subprocess.check_output(
-        ["/usr/bin/curl", "-q", "-fsS", "--max-time", "8", TRACKER],
+        ["/usr/bin/curl", "-q", "-fsS", "--max-time", "8", *options, TRACKER],
         stderr=subprocess.DEVNULL, text=True,
     )
     timestamps = re.findall(
@@ -76,8 +82,16 @@ def read_global_reset():
     return max((datetime.fromisoformat(t).timestamp() for t in timestamps), default=None)
 
 
+def cached_reset():
+    try:
+        timestamp = float(RESET_CACHE.read_text())
+        return timestamp if 0 < timestamp <= time.time() else None
+    except (OSError, ValueError):
+        return None
+
+
 credits = None
-last_reset = None
+last_reset = cached_reset()
 next_refresh = 0
 
 
@@ -88,9 +102,15 @@ def refresh():
     except (OSError, ValueError):
         credits = None
     try:
-        last_reset = read_global_reset()
+        timestamp = read_global_reset()
+        if timestamp and (last_reset or 0) < timestamp <= time.time():
+            last_reset = timestamp
+            RESET_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            temporary = RESET_CACHE.with_suffix(f".{os.getpid()}.tmp")
+            temporary.write_text(str(timestamp))
+            temporary.replace(RESET_CACHE)
     except (OSError, ValueError, subprocess.SubprocessError):
-        last_reset = None
+        pass  # Keep the last confirmed reset during outages.
 
 
 def render(state):
