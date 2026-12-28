@@ -38,6 +38,13 @@ endpoint is exported as `SURFR_CANDLES_ENDPOINT` in new login shells.
 Configuration is `/etc/surfr/candles.toml`; data stays outside the checkout.
 The checkout on `dev` has ignored symlinks from `data/candles` and
 `config/candles.toml` to these shared paths, so its default CLI paths work too.
+The daemon and CLI use `source.moex.extra_ca_pem` to trust the
+[Russian Trusted Root CA](https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt)
+for MOEX requests only. Nix stores the certificate from
+`modules/hosts/dev/russian-trusted-root-ca.pem` with the configuration.
+If the root changes, verify the replacement, update that file and rebuild
+`dev`. The system trust store stays unchanged.
+
 The deployed Surfr ISS client paces HTTP requests to one per second; concurrency
 is one, automatic read-triggered fetching is disabled, and failures restart
 after five minutes.
