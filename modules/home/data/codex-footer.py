@@ -37,7 +37,7 @@ def duration(seconds):
 
 
 def read_credits():
-    # The footer snapshot omits banked credits. Ask the Mac CLI for its own
+    # The footer snapshot omits banked credits. Ask the host CLI for its own
     # account summary, keeping stdin open until the asynchronous reply arrives.
     client = {"name": "dots-footer", "title": "Usage", "version": "1.0"}
     requests = [
@@ -46,7 +46,7 @@ def read_credits():
         {"method": "account/rateLimits/read", "id": 2, "params": {}},
     ]
     with subprocess.Popen(
-        ["/opt/homebrew/bin/codex", "app-server"],
+        [os.environ["DOTS_CODEX"], "app-server"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, text=True,
     ) as proc:
@@ -67,12 +67,12 @@ def read_credits():
 
 
 def read_global_reset():
-    # MCP does not inherit the shell proxy. Scope it to the public tracker.
+    # The Mac's explicit Xray proxy applies only to the public tracker.
     proxy = os.environ.get("DOTS_TRACKER_PROXY")
     options = ["--proxy", proxy] if proxy else []
     # The tracker embeds its event history in escaped JSON alongside the HTML.
     page = subprocess.check_output(
-        ["/usr/bin/curl", "-q", "-fsS", "--max-time", "8", *options, TRACKER],
+        [os.environ["DOTS_CURL"], "-q", "-fsS", "--max-time", "8", *options, TRACKER],
         stderr=subprocess.DEVNULL, text=True,
     )
     timestamps = re.findall(

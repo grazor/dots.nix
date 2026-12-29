@@ -208,8 +208,10 @@ All Home Manager profiles (Mac, desktop, and `cloud` hosts including dev) import
 the shared `codex` aspect in `modules/home/codex.nix`. It installs the selected,
 flake-pinned skills and sets full-access defaults (`danger-full-access`,
 `approval_policy = "never"`), enables `code_mode`, and configures the TUI usage
-indicators. The Mac keeps its separately installed Codex binary; NixOS profiles
-install Codex through Nix. All profiles provide `codex-acp` on PATH for Agent
+indicators. The Mac uses Homebrew Codex. On `dev`, Nix installs the hash-pinned
+upstream Codex CLI 0.180.0 bundle because the pinned Nixpkgs CLI lacks custom
+status line support. Other NixOS profiles use Nixpkgs Codex.
+All profiles provide `codex-acp` on PATH for Agent
 Client Protocol clients. The adapter defaults to the Nixpkgs Codex binary,
 including on the Mac. Set `CODEX_PATH` to use a different binary.
 
@@ -217,13 +219,14 @@ Codex shows context remaining, tokens used and weekly allowance remaining.
 The configuration hides the low-quota model switch prompt. Codex CLI 0.180.0
 still prints percentage warnings.
 
-On the Mac, the experimental Python status line estimates elapsed time in
+On the Mac and `dev`, the Python status line estimates elapsed time in
 the weekly window from its scheduled end. It shows the banked reset count
-and the earliest expiry reported by the Homebrew Codex CLI. The provider
+and the earliest expiry reported by the local Codex CLI. The provider
 also fetches the public [reset tracker](https://codexresettracker.com/)
 to show the age of the latest confirmed global reset, excluding banked grants.
-Cmd-click that label in Ghostty to open the tracker. The tracker request uses
-the local Xray proxy when configured. Both sources refresh every five minutes
+Cmd-click that label in Ghostty to open the tracker. The Mac uses its local
+Xray proxy for the tracker. On `dev`, both requests inherit the proxy settings
+from the Codex launcher. Both sources refresh every five minutes
 while limits are shown. The footer keeps the last confirmed timestamp in
 `~/.cache/dots-footer/last-reset` across sessions and failed requests.
 

@@ -67,13 +67,42 @@
     };
   };
 
-  flake.modules.homeManager.codex = {
+  flake.modules.homeManager.codex-footer = {
+    config,
     lib,
     osConfig,
     pkgs,
     ...
   }: let
     trackerProxy = osConfig.home-manager.extraSpecialArgs.xrayProxyEnvironment.https_proxy or null;
+    inherit (config.programs.codex) package;
+  in {
+    programs.codex.settings = {
+      features.tui_extensions_statusline = true;
+      mcp_servers.dots-footer = {
+        command = "${pkgs.python3}/bin/python3";
+        args = ["${./data/codex-footer.py}"];
+        env = {
+          DOTS_CODEX =
+            if package == null
+            then "/opt/homebrew/bin/codex"
+            else lib.getExe package;
+          DOTS_CURL = lib.getExe pkgs.curl;
+          DOTS_TRACKER_PROXY = lib.mkIf (trackerProxy != null) trackerProxy;
+        };
+      };
+      tui.status_line_provider = {
+        server = "dots-footer";
+        tool = "statusline";
+      };
+    };
+  };
+
+  flake.modules.homeManager.codex = {
+    lib,
+    pkgs,
+    ...
+  }: let
     antialgorithmPython = pkgs.python3.withPackages (ps: [ps.numpy ps.pillow ps.cairosvg]);
     hyperresearch = pkgs.writeShellScriptBin "hyperresearch" ''
       exec ${pkgs.uv}/bin/uvx --python ${pkgs.python312}/bin/python3 --from ${inputs.hyperresearch} hyperresearch "$@"
@@ -337,17 +366,6 @@
         approval_policy = "never";
         notice.hide_rate_limit_model_nudge = true;
         features.code_mode = true;
-        # The pinned NixOS CLI lacks tui.status_line_provider.
-        features.tui_extensions_statusline = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin true;
-        mcp_servers.dots-footer = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-          command = "${pkgs.python3}/bin/python3";
-          args = ["${./data/codex-footer.py}"];
-          env.DOTS_TRACKER_PROXY = lib.mkIf (trackerProxy != null) trackerProxy;
-        };
-        tui.status_line_provider = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-          server = "dots-footer";
-          tool = "statusline";
-        };
         tui.status_line = [
           "context-remaining"
           "used-tokens"
