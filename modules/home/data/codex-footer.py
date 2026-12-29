@@ -1,12 +1,18 @@
 """A Codex statusline provider using newline-delimited MCP over stdio."""
 
+from datetime import datetime
 import json
+import os
+from pathlib import Path
+import re
 import subprocess
 import sys
 import threading
 import time
 
 
+TRACKER = "https://codexresettracker.com/"
+RESET_CACHE = Path.home() / ".cache" / "dots-footer" / "last-reset"
 URI = "ui://dots-footer/footer"
 TOOL = {
     "name": "statusline",
@@ -19,8 +25,8 @@ TOOL = {
 }
 
 
-def countdown(timestamp):
-    minutes = int((timestamp - time.time()) // 60)
+def duration(seconds):
+    minutes = int(seconds // 60)
     if minutes < 1:
         return "<1m"
     hours, minutes = divmod(minutes, 60)
@@ -53,28 +59,63 @@ def read_credits():
                 reply = json.loads(line)
                 if reply.get("id") == 2:
                     summary = reply.get("result", {}).get("rateLimitResetCredits")
-                    return summary.get("availableCount") if summary else None
+                    return summary
         finally:
             proc.stdin.close()
             proc.wait()
             timer.cancel()
 
 
+def read_global_reset():
+    # MCP does not inherit the shell proxy. Scope it to the public tracker.
+    proxy = os.environ.get("DOTS_TRACKER_PROXY")
+    options = ["--proxy", proxy] if proxy else []
+    # The tracker embeds its event history in escaped JSON alongside the HTML.
+    page = subprocess.check_output(
+        ["/usr/bin/curl", "-q", "-fsS", "--max-time", "8", *options, TRACKER],
+        stderr=subprocess.DEVNULL, text=True,
+    )
+    timestamps = re.findall(
+        r'"type":"automatic_reset","status":"confirmed","at":"([^"]+)"',
+        page.replace('\\"', '"'),
+    )
+    return max((datetime.fromisoformat(t).timestamp() for t in timestamps), default=None)
+
+
+def cached_reset():
+    try:
+        timestamp = float(RESET_CACHE.read_text())
+        return timestamp if 0 < timestamp <= time.time() else None
+    except (OSError, ValueError):
+        return None
+
+
 credits = None
+last_reset = cached_reset()
 next_refresh = 0
 
 
-def refresh_credits():
-    global credits
+def refresh():
+    global credits, last_reset
     try:
         credits = read_credits()
     except (OSError, ValueError):
         credits = None
+    try:
+        timestamp = read_global_reset()
+        if timestamp and (last_reset or 0) < timestamp <= time.time():
+            last_reset = timestamp
+            RESET_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            temporary = RESET_CACHE.with_suffix(f".{os.getpid()}.tmp")
+            temporary.write_text(str(timestamp))
+            temporary.replace(RESET_CACHE)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass  # Keep the last confirmed reset during outages.
 
 
 def render(state):
-    global next_refresh
     """Return the UI tree for this resource read's thread."""
+    global next_refresh
     context = state.get("thread", {}).get("usage", {}).get("context", {})
     limits = next(
         (item for item in state.get("account", {}).get("rate_limits", [])
@@ -88,7 +129,7 @@ def render(state):
 
     if windows and time.monotonic() >= next_refresh:
         next_refresh = time.monotonic() + 300
-        threading.Thread(target=refresh_credits, daemon=True).start()
+        threading.Thread(target=refresh, daemon=True).start()
 
     children = []
 
@@ -100,20 +141,38 @@ def render(state):
     counter(f"Context {max(0, 100 - used)}% left", "status-usage")
     if tokens := context.get("used_tokens"):
         counter(f"{tokens:,} tokens", "status-usage")
-    for minutes, label in [(300, "5h"), (10080, "weekly")]:
-        if minutes in windows:
-            window = windows[minutes]
-            remaining = max(0, 100 - round(window["used_percent"]))
-            text = f"{label} {remaining}% left"
-            reset = window.get("resets_at")
-            if label == "weekly" and reset and reset > time.time():
-                text += f" ({countdown(reset)})"
-            counter(text, "status-limit")
+    now = time.time()
+    if weekly := windows.get(10080):
+        remaining = max(0, 100 - round(weekly["used_percent"]))
+        text = f"weekly {remaining}% left"
+        reset = weekly.get("resets_at")
+        if reset and 0 < reset - now <= 7 * 86400:
+            text += f" ({duration(now + 7 * 86400 - reset)})"
+        counter(text, "status-limit")
 
+    summary = credits or {}
+    count = summary.get("availableCount")
+    text = f"resets {count if count is not None else '—'}"
+    if count:
+        expiry = min(
+            (c["expiresAt"] for c in (summary.get("credits") or [])
+             if c["status"] == "available" and (c.get("expiresAt") or 0) > now),
+            default=None,
+        )
+        if expiry:
+            text += f" (expires in {duration(expiry - now)})"
+    counter(text, "status-limit")
+
+    label = "force reset"
+    timestamp = last_reset
+    if timestamp and timestamp <= now:
+        days = int((now - timestamp) // 86400)
+        age = f"{days}d" if days else "<1d"
+        label += f" {age} ago"
     children.append({
         "type": "link",
-        "props": {"href": "https://codexresettracker.com/"},
-        "children": ["resets" if credits is None else f"resets ({credits})"],
+        "props": {"href": TRACKER},
+        "children": [label],
     })
     return {"type": "text", "children": children}
 
