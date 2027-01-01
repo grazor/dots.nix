@@ -207,6 +207,15 @@ provider support. All profiles provide `codex-acp` on PATH for Agent
 Client Protocol clients. The adapter defaults to the Nixpkgs Codex binary,
 including on the Mac. Set `CODEX_PATH` to use a different binary.
 
+On hosts with Xray, the `codex` command, all `ai` profiles, usage checks,
+and `codex-acp` use the local HTTP proxy on `127.0.0.1:9998`. This includes
+login and token refresh. Loopback (including the OAuth callback), the home
+LAN and `.porivaev.ru` stay direct. Proxy variables apply to these commands
+and their children. Your browser keeps its own network settings.
+On macOS, keep `~/.bin` before Homebrew on PATH. Calling
+`/opt/homebrew/bin/codex` directly skips the wrapper. Hosts without Xray,
+including dev, keep their existing network settings.
+
 The configuration hides the low-quota model switch prompt. Codex CLI 0.180.0
 still prints percentage warnings.
 

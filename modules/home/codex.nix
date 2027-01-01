@@ -105,7 +105,25 @@
         '';
         meta.mainProgram = "codex";
       };
-    trackerProxy = osConfig.home-manager.extraSpecialArgs.xrayProxyEnvironment.https_proxy or null;
+    proxy = osConfig.home-manager.extraSpecialArgs.xrayProxyEnvironment or null;
+    trackerProxy = proxy.https_proxy or null;
+    # Scope Xray to Codex and its children. The OAuth callback stays on loopback.
+    withProxy = name: executable:
+      pkgs.writeShellApplication {
+        inherit name;
+        runtimeEnv = proxy // lib.mapAttrs' (key: lib.nameValuePair (lib.toUpper key)) proxy;
+        text = ''exec ${lib.escapeShellArg executable} "$@"'';
+      };
+    darwin = pkgs.stdenv.hostPlatform.isDarwin;
+    upstream =
+      if darwin
+      then "/opt/homebrew/bin/codex"
+      else lib.getExe linuxCodex;
+    proxiedCodex = (withProxy "codex" upstream).overrideAttrs (lib.optionalAttrs (!darwin) {inherit (linuxCodex) version;});
+    codexAcp =
+      if proxy == null
+      then pkgs.codex-acp
+      else withProxy "codex-acp" (lib.getExe' pkgs.codex-acp "codex-acp");
     codexDefaults = {
       sandbox_mode = "danger-full-access";
       approval_policy = "never";
@@ -130,9 +148,9 @@
       env =
         {
           DOTS_CODEX =
-            if pkgs.stdenv.hostPlatform.isDarwin
-            then "/opt/homebrew/bin/codex"
-            else lib.getExe linuxCodex;
+            if proxy == null
+            then upstream
+            else lib.getExe proxiedCodex;
           DOTS_CURL = lib.getExe pkgs.curl;
         }
         // lib.optionalAttrs (trackerProxy != null) {DOTS_TRACKER_PROXY = trackerProxy;};
@@ -383,17 +401,21 @@
     };
 
     home = {
-      file.".config/ai/footer".source = profileFooter;
-      file.".config/ai/codex.toml".source = (pkgs.formats.toml {}).generate "ai-codex.toml" (codexDefaults
-        // {
-          cli_auth_credentials_store = "file";
-          mcp_oauth_credentials_store = "file";
-          mcp_servers.dots-footer = {
-            command = "${config.home.homeDirectory}/.config/ai/footer";
-            inherit (footer) env_vars;
-          };
-        });
-      packages = [pkgs.python3 pkgs.agent-browser pkgs.codex-acp pkgs.nodejs hyperresearch reaInspect];
+      file = {
+        # Homebrew precedes the Nix profile on macOS, but follows ~/.bin.
+        ".bin/codex".source = lib.mkIf (darwin && proxy != null) "${proxiedCodex}/bin/codex";
+        ".config/ai/footer".source = profileFooter;
+        ".config/ai/codex.toml".source = (pkgs.formats.toml {}).generate "ai-codex.toml" (codexDefaults
+          // {
+            cli_auth_credentials_store = "file";
+            mcp_oauth_credentials_store = "file";
+            mcp_servers.dots-footer = {
+              command = "${config.home.homeDirectory}/.config/ai/footer";
+              inherit (footer) env_vars;
+            };
+          });
+      };
+      packages = [pkgs.python3 pkgs.agent-browser codexAcp pkgs.nodejs hyperresearch reaInspect];
       sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (let
         chromium = lib.getExe pkgs.chromium;
       in {
@@ -409,7 +431,11 @@
 
     programs.codex = {
       enable = true;
-      package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux linuxCodex;
+      package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
+        if proxy == null
+        then linuxCodex
+        else proxiedCodex
+      );
       mutableSettings = true;
       settings = codexDefaults // {mcp_servers.dots-footer = footer;};
     };
