@@ -37,7 +37,7 @@ def duration(seconds):
 
 
 def read_credits():
-    # The footer snapshot omits banked credits. Ask the Mac CLI for its own
+    # The footer snapshot omits banked credits. Ask the local CLI for its own
     # account summary, keeping stdin open until the asynchronous reply arrives.
     client = {"name": "dots-footer", "title": "Usage", "version": "1.0"}
     requests = [
@@ -46,7 +46,7 @@ def read_credits():
         {"method": "account/rateLimits/read", "id": 2, "params": {}},
     ]
     with subprocess.Popen(
-        ["/opt/homebrew/bin/codex", "app-server"],
+        [os.environ.get("DOTS_CODEX", "codex"), "app-server"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL, text=True,
     ) as proc:
@@ -72,7 +72,7 @@ def read_global_reset():
     options = ["--proxy", proxy] if proxy else []
     # The tracker embeds its event history in escaped JSON alongside the HTML.
     page = subprocess.check_output(
-        ["/usr/bin/curl", "-q", "-fsS", "--max-time", "8", *options, TRACKER],
+        [os.environ.get("DOTS_CURL", "curl"), "-q", "-fsS", "--max-time", "8", *options, TRACKER],
         stderr=subprocess.DEVNULL, text=True,
     )
     timestamps = re.findall(
@@ -142,12 +142,15 @@ def render(state):
     if tokens := context.get("used_tokens"):
         counter(f"{tokens:,} tokens", "status-usage")
     now = time.time()
-    if weekly := windows.get(10080):
-        remaining = max(0, 100 - round(weekly["used_percent"]))
-        text = f"weekly {remaining}% left"
-        reset = weekly.get("resets_at")
-        if reset and 0 < reset - now <= 7 * 86400:
-            text += f" ({duration(now + 7 * 86400 - reset)})"
+    for minutes, label in ((300, "5h"), (10080, "weekly")):
+        window = windows.get(minutes)
+        if not window:
+            continue
+        remaining = max(0, 100 - round(window["used_percent"]))
+        text = f"{label} {remaining}% left"
+        reset = window.get("resets_at")
+        if reset and 0 < reset - now <= minutes * 60:
+            text += f" ({duration(reset - now)})"
         counter(text, "status-limit")
 
     summary = credits or {}

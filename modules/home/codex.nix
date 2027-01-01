@@ -68,12 +68,80 @@
   };
 
   flake.modules.homeManager.codex = {
+    config,
     lib,
     osConfig,
     pkgs,
     ...
   }: let
+    # Nixpkgs Codex 0.167 lacks tui.status_line_provider. Keep the upstream
+    # Linux bundle together so the CLI can find its sibling resources.
+    linuxCodex = let
+      release =
+        {
+          x86_64-linux = {
+            arch = "x64";
+            hash = "sha512-J4NDVus5omTCK+onN+a8KFUcXmP2ddc3FB/FPikrGQfIU5eJyMZ/5gu5bvp49+9pbbvx2YwO6VDMqmT+arcyQg==";
+          };
+          aarch64-linux = {
+            arch = "arm64";
+            hash = "sha512-8biBqj5XLrjfB1PKB5/WlZjKUGhQ8koRBVi5CIRwg97ZXlcd039vizJ3gOfr/3z/0sUaI+9Rx8GVEtS+fsQ5sA==";
+          };
+        }.${
+          pkgs.stdenv.hostPlatform.system
+        };
+    in
+      pkgs.stdenvNoCC.mkDerivation rec {
+        pname = "codex";
+        version = "0.180.0";
+        src = pkgs.fetchurl {
+          url = "https://registry.npmjs.org/@openai/codex/-/codex-${version}-linux-${release.arch}.tgz";
+          inherit (release) hash;
+        };
+        dontStrip = true;
+        installPhase = ''
+          mkdir -p "$out"
+          cp -R vendor/*/* "$out/"
+        '';
+        meta.mainProgram = "codex";
+      };
     trackerProxy = osConfig.home-manager.extraSpecialArgs.xrayProxyEnvironment.https_proxy or null;
+    codexDefaults = {
+      sandbox_mode = "danger-full-access";
+      approval_policy = "never";
+      notice.hide_rate_limit_model_nudge = true;
+      features.code_mode = true;
+      features.tui_extensions_statusline = true;
+      tui.status_line_provider = {
+        server = "dots-footer";
+        tool = "statusline";
+      };
+      tui.status_line = [
+        "context-remaining"
+        "used-tokens"
+        "five-hour-limit"
+        "weekly-limit"
+      ];
+    };
+    footer = {
+      command = "${pkgs.python3}/bin/python3";
+      args = ["${./data/codex-footer.py}"];
+      env_vars = ["CODEX_HOME"];
+      env =
+        {
+          DOTS_CODEX =
+            if pkgs.stdenv.hostPlatform.isDarwin
+            then "/opt/homebrew/bin/codex"
+            else lib.getExe linuxCodex;
+          DOTS_CURL = lib.getExe pkgs.curl;
+        }
+        // lib.optionalAttrs (trackerProxy != null) {DOTS_TRACKER_PROXY = trackerProxy;};
+    };
+    # Keep mutable profile configs independent of Nix store generations.
+    profileFooter = pkgs.writeShellScript "ai-codex-footer" ''
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (key: value: "export ${key}=${lib.escapeShellArg value}") footer.env)}
+      exec ${footer.command} ${lib.escapeShellArgs footer.args}
+    '';
     antialgorithmPython = pkgs.python3.withPackages (ps: [ps.numpy ps.pillow ps.cairosvg]);
     hyperresearch = pkgs.writeShellScriptBin "hyperresearch" ''
       exec ${pkgs.uv}/bin/uvx --python ${pkgs.python312}/bin/python3 --from ${inputs.hyperresearch} hyperresearch "$@"
@@ -315,7 +383,17 @@
     };
 
     home = {
-      packages = [pkgs.agent-browser pkgs.codex-acp pkgs.nodejs hyperresearch reaInspect];
+      file.".config/ai/footer".source = profileFooter;
+      file.".config/ai/codex.toml".source = (pkgs.formats.toml {}).generate "ai-codex.toml" (codexDefaults
+        // {
+          cli_auth_credentials_store = "file";
+          mcp_oauth_credentials_store = "file";
+          mcp_servers.dots-footer = {
+            command = "${config.home.homeDirectory}/.config/ai/footer";
+            inherit (footer) env_vars;
+          };
+        });
+      packages = [pkgs.python3 pkgs.agent-browser pkgs.codex-acp pkgs.nodejs hyperresearch reaInspect];
       sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (let
         chromium = lib.getExe pkgs.chromium;
       in {
@@ -331,29 +409,9 @@
 
     programs.codex = {
       enable = true;
+      package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux linuxCodex;
       mutableSettings = true;
-      settings = {
-        sandbox_mode = "danger-full-access";
-        approval_policy = "never";
-        notice.hide_rate_limit_model_nudge = true;
-        features.code_mode = true;
-        # The pinned NixOS CLI lacks tui.status_line_provider.
-        features.tui_extensions_statusline = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin true;
-        mcp_servers.dots-footer = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-          command = "${pkgs.python3}/bin/python3";
-          args = ["${./data/codex-footer.py}"];
-          env.DOTS_TRACKER_PROXY = lib.mkIf (trackerProxy != null) trackerProxy;
-        };
-        tui.status_line_provider = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-          server = "dots-footer";
-          tool = "statusline";
-        };
-        tui.status_line = [
-          "context-remaining"
-          "used-tokens"
-          "weekly-limit"
-        ];
-      };
+      settings = codexDefaults // {mcp_servers.dots-footer = footer;};
     };
   };
 }

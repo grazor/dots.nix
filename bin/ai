@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Launch independent agent accounts.
+
+ai add --primary main    name the existing Codex home
+ai add work              create or reconnect a private home
+ai work login            sign in with Codex
+ai [NAME] [ARGS...]      launch the primary or named account
+ai -- ARGS...            forward any arguments to the primary
+ai list                  show registered homes
+ai stats                 query account allowances
+ai tui                   pick an account interactively
+ai remove NAME           unregister, keeping files and credentials
+"""
+
+import argparse
+import asyncio
+import curses
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path.home() / ".local/share/ai"
+COMMANDS = {"add", "remove", "list", "stats", "tui", "help"}
+
+
+def duration(seconds):
+    if seconds <= 0:
+        return "now"
+    minutes = int(seconds // 60)
+    if not minutes:
+        return "<1m"
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    if days:
+        return f"{days}d {hours}h"
+    return f"{hours}h {minutes}m" if hours else f"{minutes}m"
+
+
+def window_text(window):
+    minutes = window.get("windowDurationMins")
+    label = {300: "5h", 10080: "weekly"}.get(minutes)
+    if not label:
+        label = duration(minutes * 60) if minutes else "quota"
+    left = max(0, 100 - window["usedPercent"])
+    reset = window.get("resetsAt")
+    suffix = f" ({duration(reset - time.time())})" if reset else ""
+    return f"{left:g}% {label} left{suffix}"
+
+
+@dataclass(frozen=True)
+class Codex:
+    name: str
+    home: Path
+    primary: bool
+    agent = "codex"
+
+    @staticmethod
+    def native_home():
+        return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").resolve()
+
+    def prepare(self, native):
+        if self.primary:
+            return
+        template = Path.home() / ".config/ai/codex.toml"
+        config = self.home / "config.toml"
+        if not config.exists():
+            if not template.exists():
+                raise ValueError(
+                    f"apply the dots Home Manager configuration first (missing {template})"
+                )
+            defaults = template.read_bytes()
+            self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with config.open("xb") as target:
+                target.write(defaults)
+        skills = self.home / "skills"
+        if not skills.is_symlink() and not skills.exists():
+            (native / "skills").mkdir(parents=True, exist_ok=True)
+            skills.symlink_to(native / "skills", target_is_directory=True)
+
+    def environment(self):
+        env = dict(os.environ, CODEX_HOME=str(self.home))
+        if not self.primary:
+            for key in (
+                "CODEX_API_KEY",
+                "OPENAI_API_KEY",
+                "CODEX_SQLITE_HOME",
+                "CODEX_THREAD_ID",
+                "CODEX_ACCESS_TOKEN",
+                "CODEX_GATEWAY_API_KEY",
+                "CODEX_REMOTE_TOKEN",
+            ):
+                env.pop(key, None)
+        return env
+
+    def launch(self, args):
+        if not self.primary and not self.home.is_dir():
+            raise ValueError(f"missing account home {self.home}")
+        os.execvpe("codex", ["codex", *args], self.environment())
+
+    async def usage(self):
+        # Keep stdin open until the server has replied. Never read auth.json.
+        proc = await asyncio.create_subprocess_exec(
+            "codex",
+            "app-server",
+            env=self.environment(),
+            cwd=Path.home(),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+
+        async def rpc(number, method, params):
+            request = {"method": method, "params": params}
+            if number is not None:
+                request["id"] = number
+            proc.stdin.write(json.dumps(request).encode() + b"\n")
+            await proc.stdin.drain()
+            if number is not None:
+                while line := await proc.stdout.readline():
+                    reply = json.loads(line)
+                    if reply.get("id") == number:
+                        return reply.get("result")
+                raise EOFError
+
+        try:
+            client = {"name": "dots-ai", "version": "1.0"}
+            if await rpc(1, "initialize", {"clientInfo": client}) is None:
+                return "initialization failed"
+            await rpc(None, "initialized", {})
+            result = await rpc(2, "account/read", {"refreshToken": False})
+            if result is None:
+                return "account unavailable"
+            account = result.get("account")
+            if not account:
+                return f"signed out · ai {self.name} login"
+            identity = account.get("email") or account.get("type", "unknown")
+            result = await rpc(3, "account/rateLimits/read", {}) or {}
+            buckets = result.get("rateLimitsByLimitId") or {}
+            limits = buckets.get("codex") or result.get("rateLimits") or {}
+            windows = [
+                window_text(limits[k])
+                for k in ("primary", "secondary")
+                if limits.get(k)
+            ]
+            return " · ".join([identity, *(windows or ["limits unavailable"])])
+        finally:
+            proc.stdin.close()
+            try:
+                await asyncio.wait_for(proc.wait(), 0.5)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+
+
+AGENTS = {Codex.agent: Codex}
+
+
+def accounts(db):
+    rows = db.execute(
+        "SELECT name, agent, home, native FROM accounts ORDER BY native DESC, name"
+    )
+    return {
+        name: AGENTS[agent](name, Path(home), native)
+        for name, agent, home, native in rows
+    }
+
+
+def add(db, args):
+    parser = argparse.ArgumentParser(prog="ai add")
+    parser.add_argument("--primary", action="store_true")
+    parser.add_argument("name")
+    options = parser.parse_args(args)
+    name = options.name
+    if name in COMMANDS or not re.fullmatch("[a-z][a-z0-9_-]{0,31}", name):
+        parser.error(
+            "use a lowercase name (letters, digits, _ or -) that isn't a command"
+        )
+    agent = AGENTS["codex"]
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        current = accounts(db)
+        primary = next((item for item in current.values() if item.primary), None)
+        if name in current:
+            parser.error(f"{name} already registered")
+        if options.primary and primary:
+            parser.error(f"{primary.name} already names the default Codex home")
+        native = primary.home if primary else agent.native_home()
+        home = native if options.primary else ROOT / agent.agent / name
+        if not options.primary and (home.is_symlink() or home.resolve() == native):
+            parser.error("account needs a separate home")
+        profile = agent(name, home, options.primary)
+        db.execute(
+            "INSERT INTO accounts VALUES (?, ?, ?, ?)",
+            (name, agent.agent, str(home), options.primary),
+        )
+        profile.prepare(native)
+    print(f"{name} · {home}")
+    if not options.primary:
+        print(f"Sign in with ai {name} login")
+
+
+async def status(profile):
+    try:
+        info = await asyncio.wait_for(profile.usage(), 12)
+        return "".join(c for c in info if c.isprintable())
+    except asyncio.TimeoutError:
+        return "timed out"
+    except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError):
+        return "usage unavailable"
+
+
+async def stats(profiles):
+    results = await asyncio.gather(*(status(p) for p in profiles))
+    for profile, result in zip(profiles, results):
+        print(f"{profile.name} · {result}")
+
+
+async def picker(screen, profiles):
+    curses.curs_set(0)
+    screen.nodelay(True)
+
+    def line(y, text, style=0):
+        height, width = screen.getmaxyx()
+        if 0 <= y < height and width > 1:
+            screen.addnstr(y, 0, text, width - 1, style)
+
+    selected = 0
+    tasks = []
+    while True:
+        if not tasks:
+            tasks = [asyncio.create_task(status(p)) for p in profiles]
+        height, width = screen.getmaxyx()
+        screen.erase()
+
+        line(0, "  AI   /   Accounts", curses.A_BOLD)
+        visible = max(1, (height - 3) // 2)
+        start = max(0, selected - visible + 1)
+        for i in range(start, min(len(profiles), start + visible)):
+            profile = profiles[i]
+            row = 2 + 2 * (i - start)
+            label = f"  {profile.name}   {profile.agent}" + (
+                "   primary" if profile.primary else ""
+            )
+            line(
+                row,
+                label.ljust(width),
+                curses.A_REVERSE if i == selected else curses.A_BOLD,
+            )
+            line(
+                row + 1,
+                "    " + (tasks[i].result() if tasks[i].done() else "Checking usage…"),
+            )
+        line(
+            height - 1,
+            "  ↑↓ move   Enter launch   l login   r refresh   q quit",
+            curses.A_DIM,
+        )
+        screen.refresh()
+        await asyncio.sleep(0.05)
+        key = screen.getch()
+        if key in (27, ord("q")):
+            return None
+        if key in (10, 13, curses.KEY_ENTER, ord("l")):
+            return profiles[selected], (["login"] if key == ord("l") else [])
+        if key in (curses.KEY_UP, ord("k")):
+            selected = (selected - 1) % len(profiles)
+        if key in (curses.KEY_DOWN, ord("j")):
+            selected = (selected + 1) % len(profiles)
+        if key == ord("r") and all(t.done() for t in tasks):
+            tasks = []
+
+
+def main(args):
+    command = args[0] if args else "--"
+    rest = args[1:]
+    if command in ("help", "-h", "--help"):
+        print(__doc__)
+        return
+    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    db = sqlite3.connect(ROOT / "accounts.db")
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, agent TEXT, "
+        "home TEXT UNIQUE, native INTEGER)"
+    )
+    if command == "add":
+        return add(db, rest)
+    if command == "remove":
+        if len(rest) != 1:
+            raise ValueError("usage: ai remove NAME")
+        with db:
+            if not db.execute("DELETE FROM accounts WHERE name = ?", rest).rowcount:
+                raise ValueError(f"unknown account {rest[0]}")
+        print("Unregistered. Files and credentials retained.")
+        return
+    current = accounts(db)
+    db.close()
+    if command.startswith("-"):
+        primary = next((p for p in current.values() if p.primary), None)
+        (primary or Codex("default", Codex.native_home(), True)).launch(
+            rest if command == "--" else args
+        )
+    if command in current:
+        current[command].launch(rest)
+    if command not in COMMANDS or rest:
+        raise ValueError("unknown account or invalid command. See ai help")
+    profiles = list(current.values())
+    if not profiles:
+        print("Register your existing account with ai add --primary main")
+    elif command == "list":
+        for p in profiles:
+            print(f"{p.name} · {p.agent}{' (primary)' if p.primary else ''} · {p.home}")
+    elif command == "stats":
+        asyncio.run(stats(profiles))
+    elif command == "tui":
+        if not sys.stdin.isatty() or not sys.stdout.isatty():
+            raise ValueError("ai tui needs an interactive terminal")
+        choice = curses.wrapper(lambda screen: asyncio.run(picker(screen, profiles)))
+        if choice:
+            profile, arguments = choice
+            profile.launch(arguments)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (ValueError, OSError, sqlite3.Error, curses.error) as error:
+        sys.exit(f"ai: {error}")
+    except KeyboardInterrupt:
+        sys.exit(130)

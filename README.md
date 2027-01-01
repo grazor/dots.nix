@@ -202,17 +202,18 @@ the shared `codex` aspect in `modules/home/codex.nix`. It installs the selected,
 flake-pinned skills and sets full-access defaults (`danger-full-access`,
 `approval_policy = "never"`), enables `code_mode`, and configures the TUI usage
 indicators. The Mac keeps its separately installed Codex binary; NixOS profiles
-install Codex through Nix. All profiles provide `codex-acp` on PATH for Agent
+install the upstream Codex 0.180.0 Linux bundle through Nix for status line
+provider support. All profiles provide `codex-acp` on PATH for Agent
 Client Protocol clients. The adapter defaults to the Nixpkgs Codex binary,
 including on the Mac. Set `CODEX_PATH` to use a different binary.
 
-Codex shows context remaining, tokens used and weekly allowance remaining.
 The configuration hides the low-quota model switch prompt. Codex CLI 0.180.0
 still prints percentage warnings.
 
-On the Mac, the experimental Python status line estimates elapsed time in
-the weekly window from its scheduled end. It shows the banked reset count
-and the earliest expiry reported by the Homebrew Codex CLI. The provider
+On macOS and NixOS, the Python status line shows context remaining, tokens
+used, and the allowance left and time until reset for each five-hour or
+weekly window Codex reports. It shows the banked reset count and the
+earliest expiry reported by the local Codex CLI. The provider
 also fetches the public [reset tracker](https://codexresettracker.com/)
 to show the age of the latest confirmed global reset, excluding banked grants.
 Cmd-click that label in Ghostty to open the tracker. The tracker request uses
@@ -222,6 +223,47 @@ while limits are shown. The footer keeps the last confirmed timestamp in
 
 Start a new session after rebuilding to pick up the defaults; an explicit CLI
 flag or session permission selection can override them.
+
+**Multiple Codex accounts**
+
+After switching the host configuration, register the account you already
+use with `codex` and sign in to each extra account once.
+
+```sh
+ai add --primary main
+ai add secondary
+ai secondary login
+ai add work
+ai work login
+```
+
+`ai` and `ai main` launch the original Codex home. Registration records
+`CODEX_HOME` if set, otherwise `~/.codex`. The wrapper leaves the `codex`
+command and the parent shell alone. Run `ai work` in another terminal for
+a simultaneous session. Arguments pass through, for example `ai work resume`
+or `ai -- exec "summarize the diff"` for the primary account.
+
+- `ai list` shows names and paths. `ai stats` asks each Codex app server for
+  its account and available quota windows. Times in parentheses count down
+  to reset. Some accounts only report a weekly window.
+- `ai tui` shows the same usage. Move with arrows or j/k, press Enter to
+  launch, l to log in, r to refresh, or q to quit.
+- `ai remove work` unregisters the name and keeps the home. Adding the same
+  name reconnects it. Run `ai work logout` before removal to sign out.
+
+The local registry at `~/.local/share/ai/accounts.db` stores names, agent
+types, home paths and the primary marker. Extra accounts keep credentials,
+sessions, hooks and MCP settings under `~/.local/share/ai/codex/<name>/`.
+Each gets an editable copy of `~/.config/ai/codex.toml` on creation,
+including the full-access defaults and the dots footer. Rebuilds update
+the template and footer executable while preserving existing profile edits.
+The low-quota setting hides the model switch prompt. Usage limits still apply.
+
+All accounts share `~/.agents/skills` and the original Codex skills directory.
+Project settings still apply in trusted repositories. Profiles run as the
+same OS user and can read each other's files.
+
+**Antigravity**
 
 The same profiles install Antigravity CLI. After switching the host, run
 `agy` in Zsh and sign in with Google. On hosts with Xray, the `agy` shell
