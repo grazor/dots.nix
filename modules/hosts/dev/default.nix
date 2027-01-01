@@ -33,6 +33,7 @@
         token = "anonymous"
         base_url = "https://iss.moex.com"
         iss_base_url = "https://iss.moex.com"
+        extra_ca_pem = "${./russian-trusted-root-ca.pem}"
 
         [ingest]
         poll_interval_sec = 3600

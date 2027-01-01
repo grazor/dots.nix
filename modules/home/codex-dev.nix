@@ -1,5 +1,16 @@
 # Container-specific Codex context and a per-process browser for UI tasks.
-{inputs, ...}: {
+{
+  config,
+  inputs,
+  lib,
+  ...
+}: {
+  perSystem = {system, ...}: {
+    checks = lib.optionalAttrs (system == "x86_64-linux") {
+      dev-codex = import ../../tests/dev-codex.nix config.flake.nixosConfigurations.dev;
+    };
+  };
+
   flake-file.inputs.mcp-servers-nix = {
     url = "github:natsukium/mcp-servers-nix";
     inputs.nixpkgs.follows = "nixpkgs";
@@ -10,12 +21,39 @@
     pkgs,
     ...
   }: let
+    # The pinned Nixpkgs CLI predates tui.status_line_provider. Keep the
+    # upstream package layout for code mode, voice and the bundled helpers.
+    version = "0.180.0";
+    release = pkgs.fetchurl {
+      url = "https://registry.npmjs.org/@openai/codex/-/codex-${version}-linux-x64.tgz";
+      hash = "sha512-J4NDVus5omTCK+onN+a8KFUcXmP2ddc3FB/FPikrGQfIU5eJyMZ/5gu5bvp49+9pbbvx2YwO6VDMqmT+arcyQg==";
+    };
+    codex =
+      pkgs.runCommand "codex-${version}" {
+        inherit version;
+        nativeBuildInputs = [pkgs.installShellFiles];
+        meta = {
+          mainProgram = "codex";
+          platforms = ["x86_64-linux"];
+        };
+      } ''
+        export HOME="$PWD/home" TMPDIR="$PWD/tmp"
+        mkdir -p "$out" "$HOME/.codex" "$TMPDIR"
+        tar -xzf ${release} -C "$out" --strip-components=3 package/vendor/x86_64-unknown-linux-musl
+        for shell in bash fish zsh; do
+          "$out/bin/codex" completion "$shell" > "codex.$shell"
+          installShellCompletion --cmd codex --"$shell" "codex.$shell"
+        done
+      '';
+
     # Browsers launched inside this container need the inner sandbox disabled.
     chromium = pkgs.writeShellScriptBin "codex-chromium" ''
       exec ${pkgs.chromium}/bin/chromium --no-sandbox "$@"
     '';
   in {
-    imports = [inputs.mcp-servers-nix.homeManagerModules.default];
+    imports = [
+      inputs.mcp-servers-nix.homeManagerModules.default
+    ];
 
     mcp-servers.programs.playwright = {
       enable = true;
@@ -26,6 +64,21 @@
     programs.mcp.enable = true;
 
     programs.codex = {
+      package = codex;
+      # Preserve the Nixpkgs default for local, independent CLI sessions.
+      settings.features.daemon_auto_start = false;
+      # Inherit the launcher's proxy at runtime, including for the nested
+      # account lookup. Never put its machine-local settings in the store.
+      settings.mcp_servers.dots-footer.env_vars = [
+        "HTTP_PROXY"
+        "HTTPS_PROXY"
+        "ALL_PROXY"
+        "NO_PROXY"
+        "http_proxy"
+        "https_proxy"
+        "all_proxy"
+        "no_proxy"
+      ];
       enableMcpIntegration = true;
       context = ''
         This is a persistent NixOS development container, accessed over SSH.

@@ -110,7 +110,7 @@
           (json.generate "antigravity-playwright.json" {
             mcpServers.playwright = {inherit (playwright) command args;};
           })
-          "$dynamic | .mcpServers.playwright = $static.mcpServers.playwright")
+          "$dynamic | .mcpServers = ((.mcpServers // {}) + $static.mcpServers)")
       );
     };
   };

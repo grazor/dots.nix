@@ -149,7 +149,10 @@
         {
           DOTS_CODEX =
             if proxy == null
-            then upstream
+            then
+              if darwin
+              then upstream
+              else lib.getExe config.programs.codex.package
             else lib.getExe proxiedCodex;
           DOTS_CURL = lib.getExe pkgs.curl;
         }
@@ -411,7 +414,7 @@
             mcp_oauth_credentials_store = "file";
             mcp_servers.dots-footer = {
               command = "${config.home.homeDirectory}/.config/ai/footer";
-              inherit (footer) env_vars;
+              inherit (config.programs.codex.settings.mcp_servers.dots-footer) env_vars;
             };
           });
       };
@@ -431,11 +434,11 @@
 
     programs.codex = {
       enable = true;
-      package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
+      package = lib.mkIf pkgs.stdenv.hostPlatform.isLinux (lib.mkDefault (
         if proxy == null
         then linuxCodex
         else proxiedCodex
-      );
+      ));
       mutableSettings = true;
       settings = codexDefaults // {mcp_servers.dots-footer = footer;};
     };

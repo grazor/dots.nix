@@ -38,6 +38,13 @@ endpoint is exported as `SURFR_CANDLES_ENDPOINT` in new login shells.
 Configuration is `/etc/surfr/candles.toml`; data stays outside the checkout.
 The checkout on `dev` has ignored symlinks from `data/candles` and
 `config/candles.toml` to these shared paths, so its default CLI paths work too.
+The daemon and CLI use `source.moex.extra_ca_pem` to trust the
+[Russian Trusted Root CA](https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt)
+for MOEX requests only. Nix stores the certificate from
+`modules/hosts/dev/russian-trusted-root-ca.pem` with the configuration.
+If the root changes, verify the replacement, update that file and rebuild
+`dev`. The system trust store stays unchanged.
+
 The deployed Surfr ISS client paces HTTP requests to one per second; concurrency
 is one, automatic read-triggered fetching is disabled, and failures restart
 after five minutes.
@@ -225,8 +232,9 @@ weekly window Codex reports. It shows the banked reset count and the
 earliest expiry reported by the local Codex CLI. The provider
 also fetches the public [reset tracker](https://codexresettracker.com/)
 to show the age of the latest confirmed global reset, excluding banked grants.
-Cmd-click that label in Ghostty to open the tracker. The tracker request uses
-the local Xray proxy when configured. Both sources refresh every five minutes
+Cmd-click that label in Ghostty to open the tracker. Hosts with Xray use the local
+proxy for the tracker. On `dev`, both requests inherit the proxy settings
+from the Codex launcher. Both sources refresh every five minutes
 while limits are shown. The footer keeps the last confirmed timestamp in
 `~/.cache/dots-footer/last-reset` across sessions and failed requests.
 
