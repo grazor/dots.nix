@@ -24,6 +24,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+NO_PREVIEW = (
+    "Never open the built-in Codex preview sidebar or call open_in_codex. "
+    "Provide file links in the chat instead."
+)
 ROOT = Path.home() / ".local/share/ai"
 COMMANDS = {"add", "remove", "list", "stats", "tui", "help"}
 
@@ -100,7 +104,10 @@ class Codex:
     def launch(self, args):
         if not self.primary and not self.home.is_dir():
             raise ValueError(f"missing account home {self.home}")
-        os.execvpe("codex", ["codex", *args], self.environment())
+        instruction = f"developer_instructions={json.dumps(NO_PREVIEW)}"
+        account = f"mcp_servers.dots-footer.env.DOTS_AI_ACCOUNT={json.dumps(self.name)}"
+        argv = ["codex", "-c", instruction, "-c", account, *args]
+        os.execvpe("codex", argv, self.environment())
 
     async def usage(self):
         # Keep stdin open until the server has replied. Never read auth.json.

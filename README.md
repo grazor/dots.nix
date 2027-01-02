@@ -228,11 +228,12 @@ still prints percentage warnings.
 
 On macOS and NixOS, the Python status line shows context remaining, tokens
 used, and the allowance left and time until reset for each five-hour or
-weekly window Codex reports. It shows the banked reset count and the
+weekly window Codex reports. For example, `5h 75% ↻ 4h 37m` means 75% remains
+and the window resets in 4 hours and 37 minutes. The footer shows the banked reset count and the
 earliest expiry reported by the local Codex CLI. The provider
 also fetches the public [reset tracker](https://codexresettracker.com/)
 to show the age of the latest confirmed global reset, excluding banked grants.
-Cmd-click that label in Ghostty to open the tracker. Hosts with Xray use the local
+Cmd-click the `global` label in Ghostty to open the tracker. Hosts with Xray use the local
 proxy for the tracker. On `dev`, both requests inherit the proxy settings
 from the Codex launcher. Both sources refresh every five minutes
 while limits are shown. The footer keeps the last confirmed timestamp in
@@ -277,6 +278,11 @@ the template and footer executable while preserving existing profile edits.
 The low-quota setting hides the model switch prompt. Usage limits still apply.
 
 All accounts share `~/.agents/skills` and the original Codex skills directory.
+The status line starts with the account name when launched through `ai`.
+Without a registered primary, the default launch shows `default`.
+For every account, `ai` sets `developer_instructions` at launch to keep the
+Codex preview sidebar closed and share file links in chat. This overrides
+the account's value for that setting and leaves manual previews available.
 Project settings still apply in trusted repositories. Profiles run as the
 same OS user and can read each other's files.
 

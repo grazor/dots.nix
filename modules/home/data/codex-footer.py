@@ -137,20 +137,22 @@ def render(state):
         children.append({"type": "text", "props": {"color": color}, "children": [label]})
         children.append(" · ")
 
+    if account := os.environ.get("DOTS_AI_ACCOUNT"):
+        counter(account, "status-usage")
     used = context.get("used_percentage", 0)
-    counter(f"Context {max(0, 100 - used)}% left", "status-usage")
+    counter(f"ctx {max(0, 100 - used)}%", "status-usage")
     if tokens := context.get("used_tokens"):
-        counter(f"{tokens:,} tokens", "status-usage")
+        counter(f"{tokens:,} tok", "status-usage")
     now = time.time()
-    for minutes, label in ((300, "5h"), (10080, "weekly")):
+    for minutes, label in ((300, "5h"), (10080, "7d")):
         window = windows.get(minutes)
         if not window:
             continue
         remaining = max(0, 100 - round(window["used_percent"]))
-        text = f"{label} {remaining}% left"
+        text = f"{label} {remaining}%"
         reset = window.get("resets_at")
         if reset and 0 < reset - now <= minutes * 60:
-            text += f" ({duration(reset - now)})"
+            text += f" ↻ {duration(reset - now)}"
         counter(text, "status-limit")
 
     summary = credits or {}
@@ -163,10 +165,10 @@ def render(state):
             default=None,
         )
         if expiry:
-            text += f" (expires in {duration(expiry - now)})"
+            text += f" (exp. {duration(expiry - now)})"
     counter(text, "status-limit")
 
-    label = "force reset"
+    label = "global"
     timestamp = last_reset
     if timestamp and timestamp <= now:
         days = int((now - timestamp) // 86400)

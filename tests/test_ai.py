@@ -71,11 +71,20 @@ class LauncherTest(unittest.TestCase):
         return result.stdout
 
     def test_launch(self):
-        self.assertEqual(json.loads(self.ai()), [str(self.native), [], "test"])
+        home, flags, key = json.loads(self.ai())
+        self.assertEqual((home, key), (str(self.native), "test"))
+        self.assertEqual(flags[0], "-c")
+        setting, value = flags[1].split("=", 1)
+        self.assertEqual(setting, "developer_instructions")
+        self.assertIn("Never open the built-in Codex preview sidebar", json.loads(value))
+        self.assertIn("open_in_codex", value)
+        account = "mcp_servers.dots-footer.env.DOTS_AI_ACCOUNT"
+        self.assertEqual(flags[2:], ["-c", f'{account}="main"'])
         args = ["exec", "two words", "--json"]
         self.assertEqual(self.ai("--", *args), self.ai("main", *args))
         self.assertEqual(
-            json.loads(self.ai("work", *args)), [str(self.work), args, None]
+            json.loads(self.ai("work", *args)),
+            [str(self.work), flags[:2] + ["-c", f'{account}="work"', *args], None],
         )
 
     def test_isolation_and_reconnect(self):
@@ -128,7 +137,8 @@ class LauncherTest(unittest.TestCase):
                         output += os.read(master, 8192)
                     elif proc.poll() is not None:
                         break
-                self.assertIn(b'/work", ["login"], null]', output[-1024:])
+                self.assertIn(b'DOTS_AI_ACCOUNT', output[-1024:])
+                self.assertIn(b', "login"], null]', output[-1024:])
                 self.assertEqual(proc.wait(timeout=2), 0)
             finally:
                 if proc.poll() is None:
